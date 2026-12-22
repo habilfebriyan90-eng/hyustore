@@ -73,6 +73,27 @@ service cloud.firestore {
       );
     }
 
+    function isValidPlanEntry(plan) {
+      return plan is map
+        && plan.keys().hasAll(['name', 'durations'])
+        && plan.keys().hasOnly(['name', 'durations'])
+        && plan.name is string
+        && plan.name.size() >= 1
+        && plan.name.size() <= 80
+        && plan.durations is list
+        && plan.durations.size() >= 1
+        && plan.durations.size() <= 20
+        && plan.durations[0] is map
+        && plan.durations[0].keys().hasAll(['label', 'price'])
+        && plan.durations[0].keys().hasOnly(['label', 'price'])
+        && plan.durations[0].label is string
+        && plan.durations[0].label.size() >= 1
+        && plan.durations[0].label.size() <= 60
+        && (plan.durations[0].price is int || plan.durations[0].price is float)
+        && plan.durations[0].price >= 0
+        && plan.durations[0].price <= 100000;
+    }
+
     function isValidProduct(data) {
       return data.keys().hasAll(['name', 'category', 'subtitle', 'plans', 'updatedAt', 'updatedBy'])
         && data.keys().hasOnly([
@@ -97,7 +118,7 @@ service cloud.firestore {
         && isValidOptionalString(data, 'specialNotesTitle', 60)
         && isValidOptionalNotes(data)
         && data.plans is list && data.plans.size() >= 1 && data.plans.size() <= 10
-        && data.plans[0] is map
+        && isValidPlanEntry(data.plans[0])
         && isValidOptionalBool(data, 'isHidden')
         && isValidOptionalSortOrder(data)
         && data.updatedAt == request.time
