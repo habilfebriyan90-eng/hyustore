@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Public customer review submitted without PII for Piwwa•Hyustore.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Customer display name or nickname."
+        },
+        "app": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Purchased premium application name."
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300,
+          "description": "Customer review text, strictly capped at 300 characters."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp enforced via request.time."
+        }
+      },
+      "required": ["name", "app", "rating", "comment", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Allowlisted administrator UID document managed strictly in Firebase Console.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "Optional descriptive role label (presence of document at /admins/{uid} grants admin access)."
+        }
+      }
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Premium application pricelist item managed by admins and readable by all visitors.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Application display name."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Catalog category name."
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Short description shown on the product card."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional highlighted inline note."
+        },
+        "requiresEmail": {
+          "type": "boolean",
+          "description": "True if checkout requires customer email (e.g. CanvaPro)."
+        },
+        "specialNotesTitle": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Optional title for expandable notes section."
+        },
+        "specialNotes": {
+          "type": "array",
+          "description": "Optional bounded list of important usage notes (max 20)."
+        },
+        "plans": {
+          "type": "array",
+          "description": "Bounded list of pricing plans containing durations and prices (max 10 plans)."
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "True to hide a built-in product from the public storefront."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display order priority (0..1000)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of admin who made the last edit."
+        }
+      },
+      "required": ["name", "category", "subtitle", "plans", "updatedAt", "updatedBy"]
+    }
+  },
+  "firestore": {
+    "/testimonials/{testimonialId}": {
+      "schema": { "$ref": "#/entities/Testimonial" },
+      "description": "Append-only public testimonials collection. Anyone can read and add validated reviews; updates and deletes are strictly forbidden."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "UID-based admin allowlist. Users can only read their own document; all client writes are blocked."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable pricelist catalog items. Only verified admins in /admins/{uid} may create, update, or delete."
+    }
+  }
+}

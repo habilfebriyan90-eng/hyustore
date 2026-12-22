@@ -1,0 +1,151 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidTestimonial(data) {
+      return data.keys().hasAll(['name', 'app', 'rating', 'comment', 'createdAt'])
+        && data.keys().hasOnly(['name', 'app', 'rating', 'comment', 'createdAt'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 50
+        && data.app is string
+        && data.app.size() >= 1
+        && data.app.size() <= 60
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.comment is string
+        && data.comment.size() >= 3
+        && data.comment.size() <= 300
+        && data.createdAt == request.time;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isValidOptionalNotes(data) {
+      return !('specialNotes' in data) || (
+        data.specialNotes is list
+        && data.specialNotes.size() <= 20
+        && (data.specialNotes.size() == 0 || data.specialNotes[0] is string)
+      );
+    }
+
+    function isValidOptionalSortOrder(data) {
+      return !('sortOrder' in data) || (
+        data.sortOrder is int
+        && data.sortOrder >= 0
+        && data.sortOrder <= 1000
+      );
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['name', 'category', 'subtitle', 'plans', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly([
+          'name',
+          'category',
+          'subtitle',
+          'note',
+          'requiresEmail',
+          'specialNotesTitle',
+          'specialNotes',
+          'plans',
+          'isHidden',
+          'sortOrder',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.subtitle is string && data.subtitle.size() <= 140
+        && isValidOptionalString(data, 'note', 300)
+        && isValidOptionalBool(data, 'requiresEmail')
+        && isValidOptionalString(data, 'specialNotesTitle', 60)
+        && isValidOptionalNotes(data)
+        && data.plans is list && data.plans.size() >= 1 && data.plans.size() <= 10
+        && data.plans[0] is map
+        && isValidOptionalBool(data, 'isHidden')
+        && isValidOptionalSortOrder(data)
+        && data.updatedAt == request.time
+        && data.updatedBy is string
+        && data.updatedBy == request.auth.uid;
+    }
+
+    // Public append-only testimonials: visitors can read and add, never edit or delete
+    match /testimonials/{testimonialId} {
+      allow get: if isValidId(testimonialId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(testimonialId) && isValidTestimonial(incoming());
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // UID-based admin allowlist (managed only in Firebase Console)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Live pricelist catalog: public read, admin-only write/edit/delete
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isAdmin() && isValidId(productId) && isValidProduct(incoming());
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'category',
+          'subtitle',
+          'note',
+          'requiresEmail',
+          'specialNotesTitle',
+          'specialNotes',
+          'plans',
+          'isHidden',
+          'sortOrder',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+  }
+}

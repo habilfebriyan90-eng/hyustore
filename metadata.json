@@ -1,0 +1,6 @@
+{
+  "name": "Piwwa•Hyustore",
+  "description": "Toko aplikasi premium Piwwa•Hyustore — pricelist lengkap, keranjang belanja, order otomatis via WhatsApp, dan testimoni pelanggan asli.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
